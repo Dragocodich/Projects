@@ -1,0 +1,76 @@
+from google.colab import drive
+drive.mount('/content/drive',force_remount=True)
+
+#from IPython.core import history
+import os
+import numpy as np
+import tensorflow as tf
+import matplotlib.pyplot as plt
+DataPath = '/content/drive/MyDrive/Training/Training' # file path to Image dataset
+
+img_height = 180
+img_wight = 180
+batch_size = 32
+
+train_V = tf.keras.utils.image_dataset_from_directory(DataPath,
+#validation_split = 0.2,
+#subset = 'training',
+seed = 6969,
+image_size = (img_height, img_wight) , batch_size=batch_size)
+
+class_names =train_V.class_names
+
+num_classes = 3
+model = tf.keras.Sequential([
+    tf.keras.layers.Rescaling(1./255, input_shape=(180,180,3)),
+    tf.keras.layers.Conv2D(16,3, padding ='same',activation ='relu'),
+    tf.keras.layers.MaxPooling2D(),
+    tf.keras.layers.Conv2D(32,3, padding ='same',activation ='relu'),
+    tf.keras.layers.MaxPooling2D(),
+    tf.keras.layers.Flatten(),
+    tf.keras.layers.Dense(128, activation = 'relu'),
+    tf.keras.layers.Dropout(0.2),
+    tf.keras.layers.Dense(num_classes)
+])
+model.compile(optimizer='adam',
+              loss=tf.keras.losses.SparseCategoricalCrossentropy(from_logits=True),
+              metrics=['accuracy'])
+
+epochs = 10
+history = model.fit(
+  train_V,
+  epochs=epochs
+)
+
+
+
+folder_path = '/content/drive/MyDrive/test/test/pdM' #path for images that will be tested for prediction
+
+image_file = os.listdir(folder_path)
+num_files = len(image_file)
+print(num_files)
+
+for filename in image_file:
+  full_path = os.path.join(folder_path, filename)
+
+  try:
+    img = tf.keras.utils.load_img(full_path, target_size=(img_height, img_wight))
+    img_array = tf.keras.utils.img_to_array(img)
+    img_array = tf.expand_dims(img_array, 0)
+
+    predictions = model.predict(img_array, verbose = 0)
+    score = tf.nn.softmax(predictions[0])
+
+    predicted_class = class_names[np.argmax(score)]
+    confidence = 100 * np.max(score)
+
+    plt.figure(figsize = (5,5))
+    plt.imshow(img)
+    plt.title(f"Prediction: {predicted_class}\nConfidence: {confidence:.2f}%")
+    plt.axis("off")
+    plt.show()
+
+    print("\n" + "="*40 + "\n")
+
+  except Exception as e:
+    print(f"Error with {filename}: {e}")
